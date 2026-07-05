@@ -6,10 +6,14 @@ import {
   type KnowledgeDocument,
   type RagPreviewResult,
 } from "@/lib/rag";
-import { PipelineVisualization } from "./pipeline-visualization";
 import { SourceCitationCard } from "./source-citation-card";
 
-type ChatStatus = "empty" | "loading" | "answered" | "no-source" | "error";
+export type ChatStatus =
+  | "empty"
+  | "loading"
+  | "answered"
+  | "no-source"
+  | "error";
 
 const suggestedQuestions = [
   "What is the refund policy for billing errors?",
@@ -23,20 +27,22 @@ type ChatPanelProps = {
     isSemanticReady: boolean;
   } | null;
   isLoadingDocuments: boolean;
+  onResultChange?: (result: RagPreviewResult | null) => void;
+  onStatusChange?: (status: ChatStatus) => void;
 };
 
 export function ChatPanel({
   documents,
   embeddingStatus,
   isLoadingDocuments,
+  onResultChange,
+  onStatusChange,
 }: ChatPanelProps) {
   const [question, setQuestion] = useState("");
   const [status, setStatus] = useState<ChatStatus>("empty");
   const [errorMessage, setErrorMessage] = useState("");
   const [result, setResult] = useState<RagPreviewResult | null>(null);
 
-  const sourceCount = result?.sources.length ?? 0;
-  const queryTermCount = result?.queryTerms.length ?? 0;
   const activeQuestion = result?.question ?? question;
 
   const answerHeading = useMemo(() => {
@@ -59,21 +65,31 @@ export function ChatPanel({
     return "Ready";
   }, [status]);
 
+  function updateStatus(nextStatus: ChatStatus) {
+    setStatus(nextStatus);
+    onStatusChange?.(nextStatus);
+  }
+
+  function updateResult(nextResult: RagPreviewResult | null) {
+    setResult(nextResult);
+    onResultChange?.(nextResult);
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedQuestion = question.trim();
 
     if (trimmedQuestion.length === 0) {
-      setStatus("error");
+      updateStatus("error");
       setErrorMessage("Enter a question before running retrieval.");
-      setResult(null);
+      updateResult(null);
       return;
     }
 
-    setStatus("loading");
+    updateStatus("loading");
     setErrorMessage("");
-    setResult({
+    updateResult({
       question: trimmedQuestion,
       sources: [],
       answer: "",
@@ -97,31 +113,25 @@ export function ChatPanel({
         throw new Error(nextResult.message || "Retrieval failed.");
       }
 
-      setResult(nextResult);
-      setStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
+      updateResult(nextResult);
+      updateStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
     } catch {
       const nextResult = runKeywordRetrieval(trimmedQuestion, documents);
-      setResult(nextResult);
-      setStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
+      updateResult(nextResult);
+      updateStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
     }
   }
 
   function applySuggestedQuestion(nextQuestion: string) {
     setQuestion(nextQuestion);
-    setStatus("empty");
+    updateStatus("empty");
     setErrorMessage("");
-    setResult(null);
+    updateResult(null);
   }
 
   return (
-    <div className="space-y-5">
-      <PipelineVisualization
-        queryTermCount={queryTermCount}
-        sourceCount={sourceCount}
-        status={status}
-      />
-
-      <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+      <section className="rounded-lg border border-[#E2D6C5] bg-[#FBF6EE] p-5 shadow-[0_18px_50px_rgba(53,42,31,0.08)]">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-teal-700">
@@ -131,7 +141,7 @@ export function ChatPanel({
               Question panel
             </h2>
           </div>
-          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
+          <span className="w-fit rounded-full bg-[#DDEBE4] px-3 py-1 text-xs font-semibold text-teal-900">
             {embeddingStatus?.isSemanticReady
               ? "Semantic vector search"
               : "Keyword fallback"}
@@ -144,7 +154,7 @@ export function ChatPanel({
               Knowledge base question
             </span>
             <textarea
-              className="mt-2 min-h-32 w-full resize-none rounded-lg border border-stone-300 bg-stone-50 px-4 py-3 text-base leading-7 text-zinc-950 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-100"
+              className="mt-2 min-h-40 w-full resize-none rounded-lg border border-[#D6C8B8] bg-[#F7F2EA] px-4 py-3 text-base leading-7 text-zinc-950 outline-none transition placeholder:text-zinc-400 focus:border-teal-600 focus:bg-[#FFF9F2] focus:ring-4 focus:ring-teal-100"
               onChange={(event) => setQuestion(event.target.value)}
               placeholder="Ask about refunds, onboarding, handoff, escalation, or reporting..."
               value={question}
@@ -161,7 +171,7 @@ export function ChatPanel({
             <div className="flex flex-wrap gap-2">
               {suggestedQuestions.map((suggestedQuestion) => (
                 <button
-                  className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-teal-400 hover:text-teal-800"
+                  className="rounded-full border border-[#D6C8B8] bg-[#FFF9F2] px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-teal-500 hover:bg-[#DDEBE4] hover:text-teal-900"
                   key={suggestedQuestion}
                   onClick={() => applySuggestedQuestion(suggestedQuestion)}
                   type="button"
@@ -172,7 +182,7 @@ export function ChatPanel({
             </div>
 
             <button
-              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-[#1F1A17] px-5 text-sm font-semibold text-[#FFF9F2] transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
               disabled={status === "loading" || isLoadingDocuments}
               type="submit"
             >
@@ -182,7 +192,7 @@ export function ChatPanel({
         </form>
       </section>
 
-      <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+      <section className="rounded-lg border border-[#D7D1E6] bg-[#F3F0F7] p-5 shadow-[0_18px_50px_rgba(53,42,31,0.08)]">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.18em] text-teal-700">
@@ -213,7 +223,7 @@ type AnswerStateProps = {
 function AnswerState({ status, result }: AnswerStateProps) {
   if (status === "empty") {
     return (
-      <div className="mt-5 rounded-lg border border-dashed border-stone-300 bg-stone-50 p-5 text-sm leading-6 text-zinc-600">
+      <div className="mt-5 rounded-lg border border-dashed border-[#CFC4B5] bg-[#F7F2EA] p-5 text-sm leading-6 text-zinc-600">
         Ask about the current document library to see retrieved sources,
         citations, and a grounded answer.
       </div>
@@ -223,9 +233,9 @@ function AnswerState({ status, result }: AnswerStateProps) {
   if (status === "loading") {
     return (
       <div className="mt-5 space-y-3">
-        <div className="h-4 w-3/4 animate-pulse rounded bg-stone-200" />
-        <div className="h-4 w-full animate-pulse rounded bg-stone-200" />
-        <div className="h-4 w-2/3 animate-pulse rounded bg-stone-200" />
+        <div className="h-4 w-3/4 animate-pulse rounded bg-[#D9D4E8]" />
+        <div className="h-4 w-full animate-pulse rounded bg-[#E2D6C5]" />
+        <div className="h-4 w-2/3 animate-pulse rounded bg-[#DDEBE4]" />
       </div>
     );
   }
@@ -240,7 +250,7 @@ function AnswerState({ status, result }: AnswerStateProps) {
 
   if (status === "no-source") {
     return (
-      <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">
+      <div className="mt-5 rounded-lg border border-[#D8BD82] bg-[#FFF4D8] p-5 text-sm leading-6 text-amber-950">
         <h3 className="text-base font-semibold text-amber-950">
           No reliable source found
         </h3>
@@ -261,8 +271,8 @@ function AnswerState({ status, result }: AnswerStateProps) {
   }
 
   return (
-    <div className="mt-5 space-y-5">
-      <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-5">
+      <div className="mt-5 space-y-5">
+      <div className="rounded-lg border border-[#B8D6C9] bg-[#DDEBE4] p-5">
         <p className="whitespace-pre-line text-sm leading-7 text-emerald-950">
           {result.answer}
         </p>
@@ -274,7 +284,7 @@ function AnswerState({ status, result }: AnswerStateProps) {
             Source citations
           </h3>
           <div className="flex flex-wrap gap-2">
-            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-zinc-700">
+            <span className="rounded-full bg-[#FBF6EE] px-2.5 py-1 text-xs font-medium text-zinc-700 ring-1 ring-[#E2D6C5]">
               {result.retrievalMethod === "semantic"
                 ? "Semantic vector search"
                 : "Keyword fallback"}
@@ -321,5 +331,5 @@ function getAnswerBadgeClass(method: RagPreviewResult["answerGenerationMethod"])
     return `${baseClass} bg-amber-100 text-amber-900`;
   }
 
-  return `${baseClass} bg-teal-100 text-teal-900`;
+  return `${baseClass} bg-[#DDEBE4] text-teal-900`;
 }

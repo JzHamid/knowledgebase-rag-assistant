@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fafaf7;
-  --foreground: #18181b;
+  --background: #f7f2ea;
+  --foreground: #1f1a17;
 }
 
 @theme inline {
@@ -19,6 +19,12 @@ body {
 }
 
 button,
+input,
 textarea {
   font: inherit;
+}
+
+::selection {
+  background: #ddebe4;
+  color: #1f1a17;
 }

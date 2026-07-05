@@ -1,12 +1,12 @@
 # KnowledgeBase RAG Assistant
 
-A portfolio-ready RAG assistant for asking questions against company or internal knowledge base documents. It stores documents in Supabase, chunks them for retrieval, embeds chunks with Gemini, retrieves relevant sources with pgvector, and returns grounded answers with citation cards.
+A professional RAG knowledge workspace for asking questions against company or internal knowledge base documents. It stores documents in Supabase, chunks them for retrieval, embeds chunks with Gemini, retrieves relevant sources with pgvector, and returns grounded answers with citation cards.
 
 ## What RAG Means
 
 RAG stands for retrieval-augmented generation. Instead of answering from a model's general knowledge, the app first retrieves relevant document chunks, checks whether the sources are reliable enough, and then creates an answer only from those sources.
 
-For the public demo, answers are deterministic grounded previews by default. This avoids spending Gemini text-generation calls on every question while still showing the full RAG pipeline: storage, chunking, embeddings, semantic retrieval, no-source guardrails, and citations.
+For public deployments, answers are deterministic grounded previews by default. This avoids spending Gemini text-generation calls on every question while still showing the full RAG pipeline: storage, chunking, embeddings, semantic retrieval, no-source guardrails, and citations.
 
 ## Features
 
@@ -23,6 +23,16 @@ For the public demo, answers are deterministic grounded previews by default. Thi
 - Source citation cards with document title, excerpt, chunk index, and similarity score when available
 - Retrieval and answer-mode badges
 - Optional Gemini text answer mode behind `ENABLE_GEMINI_ANSWERS=true`
+- Tabbed workspace for Ask, Documents, Retrieval, and Sources
+
+## Interface Layout
+
+The app is organized as a multi-section workspace:
+
+- `Ask`: question entry, suggested prompts, grounded answer, and citations.
+- `Documents`: document library, manual document form, seeding state, and embedding progress.
+- `Retrieval`: RAG pipeline visualization, semantic readiness, chunk status, and fallback explanation.
+- `Sources`: latest retrieved evidence cards from the most recent supported answer.
 
 ## Tech Stack
 
@@ -76,10 +86,10 @@ The app works without environment variables by using bundled local sample docume
 5. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
 6. Add `GEMINI_API_KEY` to enable Gemini embeddings.
 7. Restart the dev server.
-8. Use `Seed demo documents` or add a manual document.
+8. Use `Seed sample documents` or add a manual document.
 9. Click `Embed documents` to generate chunk embeddings.
 
-The schema creates `documents`, `document_chunks`, an `embedding vector(1536)` column, and the `match_document_chunks` RPC. It also enables RLS and includes explicit anon grants for this no-auth portfolio demo. Tighten the policies when authentication and document ownership are added.
+The schema creates `documents`, `document_chunks`, an `embedding vector(1536)` column, and the `match_document_chunks` RPC. It also enables RLS and includes explicit anon grants for this no-auth public workspace. Tighten the policies when authentication and document ownership are added.
 
 ## Retrieval Behavior
 
@@ -138,7 +148,7 @@ OPENAI_API_KEY=
 ENABLE_GEMINI_ANSWERS=false
 ```
 
-4. Keep `ENABLE_GEMINI_ANSWERS=false` for the public portfolio demo unless you intentionally want Gemini text generation.
+4. Keep `ENABLE_GEMINI_ANSWERS=false` for the public deployment unless you intentionally want Gemini text generation.
 5. Run `supabase/schema.sql` in the Supabase SQL Editor for the production Supabase project.
 6. Deploy.
 7. Open the deployed app, seed demo documents, embed documents, and test supported plus unsupported prompts.
@@ -157,7 +167,7 @@ npm run build
 Also verify:
 
 - `.env.local` is not committed.
-- `ENABLE_GEMINI_ANSWERS=false` for the public demo.
+- `ENABLE_GEMINI_ANSWERS=false` for the public deployment.
 - Supabase SQL has been run in the target project.
 - Demo documents have been seeded or manual documents have been added.
 - Chunks have been embedded before testing semantic vector search.

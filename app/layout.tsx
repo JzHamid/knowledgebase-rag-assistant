@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "KnowledgeBase RAG Assistant",
   description:
-    "A portfolio-ready RAG assistant with Supabase storage, Gemini embeddings, semantic retrieval, grounded answers, and source citations.",
+    "A professional RAG knowledge workspace with Supabase storage, Gemini embeddings, semantic retrieval, grounded answers, and source citations.",
 };
 
 export default function RootLayout({
