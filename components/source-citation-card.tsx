@@ -11,7 +11,10 @@ export function SourceCitationCard({ source, index }: SourceCitationCardProps) {
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-700">
-            Source {index + 1}
+            Source {index + 1} ·{" "}
+            {source.retrievalMethod === "semantic"
+              ? "Semantic retrieval"
+              : "Keyword fallback"}
           </p>
           <h3 className="mt-1 text-base font-semibold text-zinc-950">
             {source.document.title}
@@ -24,6 +27,16 @@ export function SourceCitationCard({ source, index }: SourceCitationCardProps) {
           <span className="rounded-full bg-white px-2.5 py-1 text-zinc-600 ring-1 ring-stone-200">
             Score {source.score}
           </span>
+          {typeof source.similarity === "number" ? (
+            <span className="rounded-full bg-white px-2.5 py-1 text-zinc-600 ring-1 ring-stone-200">
+              Similarity {source.similarity.toFixed(3)}
+            </span>
+          ) : null}
+          {typeof source.chunkIndex === "number" ? (
+            <span className="rounded-full bg-white px-2.5 py-1 text-zinc-600 ring-1 ring-stone-200">
+              Chunk {source.chunkIndex}
+            </span>
+          ) : null}
         </div>
       </div>
 
@@ -31,16 +44,18 @@ export function SourceCitationCard({ source, index }: SourceCitationCardProps) {
         {source.excerpt}
       </blockquote>
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        {source.matchedTerms.map((term) => (
-          <span
-            className="rounded-full bg-teal-100 px-2.5 py-1 text-xs font-medium text-teal-900"
-            key={term}
-          >
-            {term}
-          </span>
-        ))}
-      </div>
+      {source.matchedTerms.length > 0 ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {source.matchedTerms.map((term) => (
+            <span
+              className="rounded-full bg-teal-100 px-2.5 py-1 text-xs font-medium text-teal-900"
+              key={term}
+            >
+              {term}
+            </span>
+          ))}
+        </div>
+      ) : null}
     </article>
   );
 }

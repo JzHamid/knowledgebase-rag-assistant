@@ -4,6 +4,7 @@ export type KnowledgeDocumentChunk = {
   chunkIndex: number;
   content: string;
   tokenEstimate?: number | null;
+  hasEmbedding?: boolean;
   createdAt?: string;
 };
 

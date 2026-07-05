@@ -21,12 +21,16 @@ const suggestedQuestions = [
 type ChatPanelProps = {
   documents: KnowledgeDocument[];
   dataSource: DataSource;
+  embeddingStatus: {
+    isSemanticReady: boolean;
+  } | null;
   isLoadingDocuments: boolean;
 };
 
 export function ChatPanel({
   documents,
   dataSource,
+  embeddingStatus,
   isLoadingDocuments,
 }: ChatPanelProps) {
   const [question, setQuestion] = useState("");
@@ -44,11 +48,11 @@ export function ChatPanel({
     }
 
     if (status === "answered") {
-      return "Grounded answer preview";
+      return "Grounded answer";
     }
 
     if (status === "no-source") {
-      return "No source match";
+      return "No reliable source";
     }
 
     if (status === "error") {
@@ -58,7 +62,7 @@ export function ChatPanel({
     return "Ready";
   }, [status]);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const trimmedQuestion = question.trim();
@@ -77,13 +81,32 @@ export function ChatPanel({
       sources: [],
       answer: "",
       queryTerms: [],
+      retrievalMethod: "keyword",
     });
 
-    window.setTimeout(() => {
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ question: trimmedQuestion }),
+      });
+      const nextResult = (await response.json()) as RagPreviewResult & {
+        message?: string;
+      };
+
+      if (!response.ok) {
+        throw new Error(nextResult.message || "Retrieval failed.");
+      }
+
+      setResult(nextResult);
+      setStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
+    } catch {
       const nextResult = runKeywordRetrieval(trimmedQuestion, documents);
       setResult(nextResult);
       setStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
-    }, 550);
+    }
   }
 
   function applySuggestedQuestion(nextQuestion: string) {
@@ -112,8 +135,9 @@ export function ChatPanel({
             </h2>
           </div>
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
-            {dataSource === "supabase" ? "Supabase" : "Local sample"} keyword
-            retrieval
+            {embeddingStatus?.isSemanticReady
+              ? "Semantic vector search"
+              : `${dataSource === "supabase" ? "Supabase" : "Local sample"} keyword retrieval`}
           </span>
         </div>
 
@@ -194,7 +218,7 @@ function AnswerState({ status, result }: AnswerStateProps) {
     return (
       <div className="mt-5 rounded-lg border border-dashed border-stone-300 bg-stone-50 p-5 text-sm leading-6 text-zinc-600">
         Ask a question about the current document library to see retrieved
-        sources, citations, and a grounded answer preview.
+        sources, citations, and a grounded answer.
       </div>
     );
   }
@@ -220,8 +244,17 @@ function AnswerState({ status, result }: AnswerStateProps) {
   if (status === "no-source") {
     return (
       <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">
-        I could not find enough information in the knowledge base to answer
-        that.
+        <h3 className="text-base font-semibold text-amber-950">
+          No reliable source found
+        </h3>
+        <p className="mt-2">
+          {result?.answer ||
+            "I could not find enough information in the knowledge base to answer that."}
+        </p>
+        <p className="mt-3 text-amber-800">
+          Try asking about onboarding, refunds, support escalation, handoff,
+          reporting, or follow-up.
+        </p>
       </div>
     );
   }
@@ -233,13 +266,27 @@ function AnswerState({ status, result }: AnswerStateProps) {
   return (
     <div className="mt-5 space-y-5">
       <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-5">
-        <p className="text-sm leading-7 text-emerald-950">{result.answer}</p>
+        <p className="whitespace-pre-line text-sm leading-7 text-emerald-950">
+          {result.answer}
+        </p>
       </div>
 
       <div>
-        <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-zinc-500">
-          Source citations
-        </h3>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-zinc-500">
+            Source citations
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-zinc-700">
+              {result.retrievalMethod === "semantic"
+                ? "Semantic retrieval"
+                : "Keyword fallback"}
+            </span>
+            <span className={getAnswerBadgeClass(result.answerGenerationMethod)}>
+              {getAnswerBadgeLabel(result.answerGenerationMethod)}
+            </span>
+          </div>
+        </div>
         <div className="mt-3 grid gap-3">
           {result.sources.map((source, index) => (
             <SourceCitationCard
@@ -252,4 +299,30 @@ function AnswerState({ status, result }: AnswerStateProps) {
       </div>
     </div>
   );
+}
+
+function getAnswerBadgeLabel(method: RagPreviewResult["answerGenerationMethod"]) {
+  if (method === "gemini") {
+    return "Gemini answer";
+  }
+
+  if (method === "template-fallback") {
+    return "Template fallback";
+  }
+
+  return "Grounded preview";
+}
+
+function getAnswerBadgeClass(method: RagPreviewResult["answerGenerationMethod"]) {
+  const baseClass = "rounded-full px-2.5 py-1 text-xs font-medium";
+
+  if (method === "gemini") {
+    return `${baseClass} bg-emerald-100 text-emerald-900`;
+  }
+
+  if (method === "template-fallback") {
+    return `${baseClass} bg-amber-100 text-amber-900`;
+  }
+
+  return `${baseClass} bg-teal-100 text-teal-900`;
 }

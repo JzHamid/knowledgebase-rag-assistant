@@ -9,9 +9,22 @@ type DocumentLibraryPanelProps = {
   dataSource: "local" | "supabase";
   isLoading: boolean;
   isSeeding: boolean;
+  isEmbedding: boolean;
   isSupabaseConfigured: boolean;
+  embeddingStatus: {
+    isEmbeddingConfigured: boolean;
+    provider: "gemini" | "openai" | null;
+    model: string | null;
+    totalChunks: number;
+    embeddedChunks: number;
+    isSemanticReady: boolean;
+  } | null;
   libraryError: string;
   onAddDocument: (input: DocumentInput) => Promise<{
+    success: boolean;
+    message: string;
+  }>;
+  onEmbedDocuments: () => Promise<{
     success: boolean;
     message: string;
   }>;
@@ -26,9 +39,12 @@ export function DocumentLibraryPanel({
   dataSource,
   isLoading,
   isSeeding,
+  isEmbedding,
   isSupabaseConfigured,
+  embeddingStatus,
   libraryError,
   onAddDocument,
+  onEmbedDocuments,
   onSeedDocuments,
 }: DocumentLibraryPanelProps) {
   const [title, setTitle] = useState("");
@@ -37,6 +53,7 @@ export function DocumentLibraryPanel({
   const [isAdding, setIsAdding] = useState(false);
   const [formMessage, setFormMessage] = useState("");
   const [seedMessage, setSeedMessage] = useState("");
+  const [embedMessage, setEmbedMessage] = useState("");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -65,6 +82,12 @@ export function DocumentLibraryPanel({
     setSeedMessage(result.message);
   }
 
+  async function handleEmbed() {
+    setEmbedMessage("");
+    const result = await onEmbedDocuments();
+    setEmbedMessage(result.message);
+  }
+
   return (
     <aside className="space-y-5">
       <div>
@@ -80,6 +103,59 @@ export function DocumentLibraryPanel({
             : "Local sample documents are bundled as a fallback demo source."}
         </p>
       </div>
+
+      <section className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
+        <h3 className="text-base font-semibold text-zinc-950">
+          Retrieval status
+        </h3>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <DataSourceBadge dataSource={dataSource} />
+          <StatusBadge
+            tone={embeddingStatus?.isSemanticReady ? "success" : "warning"}
+            value={
+              embeddingStatus?.isSemanticReady
+                ? "Semantic search ready"
+                : "Keyword fallback"
+            }
+          />
+          <StatusBadge
+            tone="neutral"
+            value={`${embeddingStatus?.embeddedChunks ?? 0} / ${
+              embeddingStatus?.totalChunks ?? 0
+            } chunks embedded`}
+          />
+          {embeddingStatus?.provider ? (
+            <StatusBadge
+              tone="neutral"
+              value={`${embeddingStatus.provider}: ${embeddingStatus.model}`}
+            />
+          ) : null}
+        </div>
+
+        {isSupabaseConfigured ? (
+          <button
+            className="mt-4 inline-flex min-h-10 w-full items-center justify-center rounded-md bg-teal-800 px-4 text-sm font-semibold text-white transition hover:bg-teal-900 disabled:cursor-not-allowed disabled:bg-teal-400"
+            disabled={isEmbedding}
+            onClick={handleEmbed}
+            type="button"
+          >
+            {isEmbedding ? "Embedding documents" : "Embed documents"}
+          </button>
+        ) : null}
+
+        {!embeddingStatus?.isEmbeddingConfigured ? (
+          <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">
+            Semantic search is not configured. Keyword retrieval remains
+            available.
+          </p>
+        ) : null}
+
+        {embedMessage ? (
+          <p className="mt-3 rounded-md border border-stone-200 bg-stone-50 px-3 py-2 text-sm leading-6 text-zinc-700">
+            {embedMessage}
+          </p>
+        ) : null}
+      </section>
 
       <section className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm">
         <div className="flex items-center justify-between gap-3">
@@ -265,6 +341,26 @@ function DataSourceBadge({ dataSource }: { dataSource: "local" | "supabase" }) {
       }`}
     >
       {dataSource === "supabase" ? "Supabase" : "Local sample"}
+    </span>
+  );
+}
+
+function StatusBadge({
+  tone,
+  value,
+}: {
+  tone: "success" | "warning" | "neutral";
+  value: string;
+}) {
+  const classes = {
+    success: "bg-emerald-100 text-emerald-900",
+    warning: "bg-amber-100 text-amber-900",
+    neutral: "bg-stone-100 text-zinc-700",
+  };
+
+  return (
+    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${classes[tone]}`}>
+      {value}
     </span>
   );
 }

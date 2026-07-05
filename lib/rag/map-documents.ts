@@ -54,6 +54,7 @@ export function mapSupabaseDocuments(
         chunkIndex: chunk.chunk_index,
         content: chunk.content,
         tokenEstimate: chunk.token_estimate,
+        hasEmbedding: Boolean(chunk.embedding),
         createdAt: chunk.created_at,
       })),
     };

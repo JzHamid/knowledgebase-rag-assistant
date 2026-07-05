@@ -20,3 +20,13 @@ export const documentInputSchema = z.object({
 });
 
 export type DocumentInput = z.infer<typeof documentInputSchema>;
+
+export const questionInputSchema = z.object({
+  question: z
+    .string()
+    .trim()
+    .min(2, "Question must be at least 2 characters.")
+    .max(1000, "Question must be 1,000 characters or less."),
+});
+
+export type QuestionInput = z.infer<typeof questionInputSchema>;

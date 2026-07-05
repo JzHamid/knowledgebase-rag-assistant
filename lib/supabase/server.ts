@@ -17,6 +17,7 @@ export type SupabaseChunkRow = {
   chunk_index: number;
   content: string;
   token_estimate: number | null;
+  embedding?: number[] | string | null;
   created_at: string;
 };
 

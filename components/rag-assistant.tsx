@@ -1,12 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ChatPanel } from "@/components/chat-panel";
 import { DocumentLibraryPanel } from "@/components/document-library-panel";
 import { sampleDocuments, type KnowledgeDocument } from "@/lib/rag";
 import type { DocumentInput } from "@/lib/validations";
 
 type DataSource = "local" | "supabase";
+
+type EmbeddingStatus = {
+  isSupabaseConfigured: boolean;
+  isEmbeddingConfigured: boolean;
+  provider: "gemini" | "openai" | null;
+  model: string | null;
+  dimension: number;
+  totalChunks: number;
+  embeddedChunks: number;
+  isSemanticReady: boolean;
+};
 
 type DocumentsResponse = {
   dataSource: DataSource;
@@ -28,12 +39,28 @@ export function RagAssistant() {
   const [isLoadingDocuments, setIsLoadingDocuments] = useState(true);
   const [libraryError, setLibraryError] = useState("");
   const [isSeeding, setIsSeeding] = useState(false);
+  const [isEmbedding, setIsEmbedding] = useState(false);
+  const [embeddingStatus, setEmbeddingStatus] =
+    useState<EmbeddingStatus | null>(null);
 
-  useEffect(() => {
-    void loadDocuments();
+  const loadEmbeddingStatus = useCallback(async () => {
+    try {
+      const response = await fetch("/api/embeddings", {
+        cache: "no-store",
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to load embedding status.");
+      }
+
+      const payload = (await response.json()) as EmbeddingStatus;
+      setEmbeddingStatus(payload);
+    } catch {
+      setEmbeddingStatus(null);
+    }
   }, []);
 
-  async function loadDocuments() {
+  const loadDocuments = useCallback(async () => {
     setIsLoadingDocuments(true);
     setLibraryError("");
 
@@ -50,6 +77,7 @@ export function RagAssistant() {
       setDocuments(payload.documents);
       setDataSource(payload.dataSource);
       setIsSupabaseConfigured(payload.isSupabaseConfigured);
+      await loadEmbeddingStatus();
     } catch (error) {
       setDataSource("local");
       setDocuments(sampleDocuments);
@@ -61,7 +89,11 @@ export function RagAssistant() {
     } finally {
       setIsLoadingDocuments(false);
     }
-  }
+  }, [loadEmbeddingStatus]);
+
+  useEffect(() => {
+    void Promise.resolve().then(() => loadDocuments());
+  }, [loadDocuments]);
 
   async function addDocument(input: DocumentInput): Promise<ActionResult> {
     if (!isSupabaseConfigured) {
@@ -90,6 +122,7 @@ export function RagAssistant() {
       }
 
       await loadDocuments();
+      await loadEmbeddingStatus();
 
       return {
         success: true,
@@ -131,6 +164,7 @@ export function RagAssistant() {
       }
 
       await loadDocuments();
+      await loadEmbeddingStatus();
 
       return {
         success: true,
@@ -149,6 +183,50 @@ export function RagAssistant() {
     }
   }
 
+  async function embedDocuments(): Promise<ActionResult> {
+    setIsEmbedding(true);
+
+    try {
+      const response = await fetch("/api/embeddings", {
+        method: "POST",
+      });
+      const payload = (await response.json()) as {
+        message?: string;
+        status?: EmbeddingStatus;
+      };
+
+      if (payload.status) {
+        setEmbeddingStatus(payload.status);
+      } else {
+        await loadEmbeddingStatus();
+      }
+
+      if (!response.ok) {
+        return {
+          success: false,
+          message:
+            payload.message ||
+            "Unable to embed documents. Keyword retrieval is still available.",
+        };
+      }
+
+      await loadDocuments();
+
+      return {
+        success: true,
+        message: payload.message || "Documents embedded successfully.",
+      };
+    } catch {
+      return {
+        success: false,
+        message:
+          "Unable to embed documents. Check your Supabase and provider setup.",
+      };
+    } finally {
+      setIsEmbedding(false);
+    }
+  }
+
   return (
     <main className="min-h-screen bg-stone-50 text-zinc-950">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-5 py-6 sm:px-8 lg:px-10">
@@ -162,14 +240,14 @@ export function RagAssistant() {
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-600">
               Ask questions against internal documents, retrieve
-              keyword-matched sources, and preview a grounded answer with
-              citations.
+              semantically matched sources when embeddings are ready, and
+              preview a grounded answer with citations.
             </p>
           </div>
 
           <dl className="grid w-full gap-3 sm:grid-cols-3 lg:max-w-xl">
             <Metric label="Documents" value={documents.length.toString()} />
-            <Metric label="Retrieval" value="Keyword" />
+            <Metric label="Retrieval" value="Semantic + fallback" />
             <Metric
               label="Data source"
               value={dataSource === "supabase" ? "Supabase" : "Local sample"}
@@ -183,14 +261,18 @@ export function RagAssistant() {
             documents={documents}
             isLoading={isLoadingDocuments}
             isSeeding={isSeeding}
+            isEmbedding={isEmbedding}
             isSupabaseConfigured={isSupabaseConfigured}
+            embeddingStatus={embeddingStatus}
             libraryError={libraryError}
             onAddDocument={addDocument}
+            onEmbedDocuments={embedDocuments}
             onSeedDocuments={seedDocuments}
           />
           <ChatPanel
             dataSource={dataSource}
             documents={documents}
+            embeddingStatus={embeddingStatus}
             isLoadingDocuments={isLoadingDocuments}
           />
         </div>
