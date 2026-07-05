@@ -1,3 +1,12 @@
+export type KnowledgeDocumentChunk = {
+  id?: string;
+  documentId: string;
+  chunkIndex: number;
+  content: string;
+  tokenEstimate?: number | null;
+  createdAt?: string;
+};
+
 export type KnowledgeDocument = {
   id: string;
   title: string;
@@ -7,6 +16,10 @@ export type KnowledgeDocument = {
   summary: string;
   keywords: string[];
   content: string;
+  description?: string | null;
+  sourceType?: string;
+  createdAt?: string;
+  chunks?: KnowledgeDocumentChunk[];
 };
 
 export const sampleDocuments: KnowledgeDocument[] = [

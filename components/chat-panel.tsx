@@ -3,13 +3,14 @@
 import { type FormEvent, useMemo, useState } from "react";
 import {
   runKeywordRetrieval,
-  sampleDocuments,
+  type KnowledgeDocument,
   type RagPreviewResult,
 } from "@/lib/rag";
 import { PipelineVisualization } from "./pipeline-visualization";
 import { SourceCitationCard } from "./source-citation-card";
 
 type ChatStatus = "empty" | "loading" | "answered" | "no-source" | "error";
+type DataSource = "local" | "supabase";
 
 const suggestedQuestions = [
   "What is the refund policy for billing errors?",
@@ -17,7 +18,17 @@ const suggestedQuestions = [
   "What needs to happen during client onboarding?",
 ];
 
-export function ChatPanel() {
+type ChatPanelProps = {
+  documents: KnowledgeDocument[];
+  dataSource: DataSource;
+  isLoadingDocuments: boolean;
+};
+
+export function ChatPanel({
+  documents,
+  dataSource,
+  isLoadingDocuments,
+}: ChatPanelProps) {
   const [question, setQuestion] = useState("");
   const [status, setStatus] = useState<ChatStatus>("empty");
   const [errorMessage, setErrorMessage] = useState("");
@@ -69,7 +80,7 @@ export function ChatPanel() {
     });
 
     window.setTimeout(() => {
-      const nextResult = runKeywordRetrieval(trimmedQuestion, sampleDocuments);
+      const nextResult = runKeywordRetrieval(trimmedQuestion, documents);
       setResult(nextResult);
       setStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
     }, 550);
@@ -101,7 +112,8 @@ export function ChatPanel() {
             </h2>
           </div>
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
-            Local keyword retrieval
+            {dataSource === "supabase" ? "Supabase" : "Local sample"} keyword
+            retrieval
           </span>
         </div>
 
@@ -140,7 +152,7 @@ export function ChatPanel() {
 
             <button
               className="inline-flex min-h-11 items-center justify-center rounded-lg bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
-              disabled={status === "loading"}
+              disabled={status === "loading" || isLoadingDocuments}
               type="submit"
             >
               {status === "loading" ? "Running retrieval" : "Ask knowledge base"}
@@ -181,8 +193,8 @@ function AnswerState({ status, result }: AnswerStateProps) {
   if (status === "empty") {
     return (
       <div className="mt-5 rounded-lg border border-dashed border-stone-300 bg-stone-50 p-5 text-sm leading-6 text-zinc-600">
-        Ask a question about the sample documents to see retrieved sources,
-        citations, and a grounded answer preview.
+        Ask a question about the current document library to see retrieved
+        sources, citations, and a grounded answer preview.
       </div>
     );
   }
