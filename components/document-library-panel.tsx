@@ -99,8 +99,8 @@ export function DocumentLibraryPanel({
         </h2>
         <p className="mt-2 text-sm leading-6 text-zinc-600">
           {dataSource === "supabase"
-            ? "Documents are loaded from Supabase and chunked on insert."
-            : "Local sample documents are bundled as a fallback demo source."}
+            ? "Documents are loaded from the connected Supabase library."
+            : "Local sample documents are active for this demo session."}
         </p>
       </div>
 
@@ -114,7 +114,7 @@ export function DocumentLibraryPanel({
             tone={embeddingStatus?.isSemanticReady ? "success" : "warning"}
             value={
               embeddingStatus?.isSemanticReady
-                ? "Semantic search ready"
+                ? "Semantic vector search"
                 : "Keyword fallback"
             }
           />
@@ -145,8 +145,8 @@ export function DocumentLibraryPanel({
 
         {!embeddingStatus?.isEmbeddingConfigured ? (
           <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">
-            Semantic search is not configured. Keyword retrieval remains
-            available.
+            Semantic search needs an embedding key. Keyword fallback remains
+            available for the demo.
           </p>
         ) : null}
 
@@ -164,7 +164,7 @@ export function DocumentLibraryPanel({
               Add manual document
             </h3>
             <p className="mt-1 text-sm leading-6 text-zinc-600">
-              Paste text content to persist and chunk it in Supabase.
+              Add internal knowledge base text to the Supabase library.
             </p>
           </div>
           <DataSourceBadge dataSource={dataSource} />
@@ -223,7 +223,8 @@ export function DocumentLibraryPanel({
 
         {!isSupabaseConfigured ? (
           <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm leading-6 text-amber-900">
-            Supabase is not configured. Local sample mode remains fully usable.
+            Supabase is not connected. The local sample library is still ready
+            to use.
           </p>
         ) : null}
 
@@ -275,12 +276,12 @@ export function DocumentLibraryPanel({
         ) : (
           documents.map((document) => (
             <article
-              className="rounded-lg border border-stone-200 bg-white p-4 shadow-sm"
+              className="min-w-0 rounded-lg border border-stone-200 bg-white p-4 shadow-sm"
               key={document.id}
             >
               <div className="flex items-start justify-between gap-4">
-                <div>
-                  <h3 className="text-base font-semibold text-zinc-950">
+                <div className="min-w-0">
+                  <h3 className="break-words text-base font-semibold text-zinc-950">
                     {document.title}
                   </h3>
                   <p className="mt-1 text-xs font-medium uppercase tracking-[0.12em] text-zinc-500">
@@ -290,7 +291,7 @@ export function DocumentLibraryPanel({
                 <DataSourceBadge dataSource={dataSource} />
               </div>
 
-              <p className="mt-3 text-sm leading-6 text-zinc-600">
+              <p className="mt-3 break-words text-sm leading-6 text-zinc-600">
                 {document.summary}
               </p>
 

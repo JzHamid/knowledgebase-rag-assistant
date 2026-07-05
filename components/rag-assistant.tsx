@@ -233,21 +233,21 @@ export function RagAssistant() {
         <header className="flex flex-col gap-6 border-b border-stone-200 pb-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <p className="text-sm font-medium uppercase tracking-[0.22em] text-teal-700">
-              Portfolio MVP
+              Portfolio demo
             </p>
             <h1 className="mt-3 text-4xl font-semibold tracking-normal text-zinc-950 sm:text-5xl">
               KnowledgeBase RAG Assistant
             </h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-600">
               Ask questions against internal documents, retrieve
-              semantically matched sources when embeddings are ready, and
-              preview a grounded answer with citations.
+              semantically matched sources when embeddings are ready, and see
+              a grounded answer with citations.
             </p>
           </div>
 
           <dl className="grid w-full gap-3 sm:grid-cols-3 lg:max-w-xl">
             <Metric label="Documents" value={documents.length.toString()} />
-            <Metric label="Retrieval" value="Semantic + fallback" />
+            <Metric label="Retrieval" value="Semantic + keyword" />
             <Metric
               label="Data source"
               value={dataSource === "supabase" ? "Supabase" : "Local sample"}
@@ -270,7 +270,6 @@ export function RagAssistant() {
             onSeedDocuments={seedDocuments}
           />
           <ChatPanel
-            dataSource={dataSource}
             documents={documents}
             embeddingStatus={embeddingStatus}
             isLoadingDocuments={isLoadingDocuments}

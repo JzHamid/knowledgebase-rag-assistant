@@ -13,15 +13,15 @@ const stages = [
   },
   {
     id: "retrieval",
-    label: "Keyword retrieval",
+    label: "Retrieve sources",
   },
   {
     id: "grounding",
-    label: "Source grounding",
+    label: "Check grounding",
   },
   {
     id: "answer",
-    label: "Answer preview",
+    label: "Grounded answer",
   },
 ] as const;
 
@@ -45,7 +45,7 @@ export function PipelineVisualization({
           </h2>
         </div>
         <p className="text-sm text-zinc-500">
-          {queryTermCount} query terms · {sourceCount} sources
+          {queryTermCount} query terms / {sourceCount} sources
         </p>
       </div>
 

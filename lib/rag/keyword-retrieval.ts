@@ -301,29 +301,40 @@ export function buildGroundedAnswer(sources: RetrievedSource[]): string {
     return NO_SOURCE_RESPONSE;
   }
 
-  const sourceSentences = sources.slice(0, 3).map((source) =>
-    extractAnswerSentences(source.excerpt).map((sentence) =>
-      trimToWords(sentence, 30),
-    ),
+  const topSources = sources.slice(0, 3);
+  const sourceSentences = topSources.map((source) =>
+    extractAnswerSentences(source.excerpt),
   );
 
-  const findings = [
-    ...sourceSentences.map((sentences) => sentences[0]),
-    ...sourceSentences.map((sentences) => sentences[1]),
-  ]
+  if (topSources.length === 1) {
+    const paragraph = sourceSentences[0]
+      .slice(0, 3)
+      .map((sentence) => cleanAnswerSentence(sentence))
+      .filter(Boolean)
+      .join(" ");
+
+    return paragraph ? trimToWords(paragraph, MAX_ANSWER_WORDS) : NO_SOURCE_RESPONSE;
+  }
+
+  const findings = topSources
+    .map((source, index) => {
+      const sentences = sourceSentences[index]
+        .slice(0, 2)
+        .map((sentence) => cleanAnswerSentence(sentence))
+        .filter(Boolean);
+
+      if (sentences.length === 0) {
+        return null;
+      }
+
+      return `${source.document.title}: ${sentences.join(" ")}`;
+    })
     .filter((sentence): sentence is string => Boolean(sentence))
     .filter((sentence, index, sentences) => sentences.indexOf(sentence) === index)
     .slice(0, 4);
 
   if (findings.length === 0) {
     return NO_SOURCE_RESPONSE;
-  }
-
-  if (findings.length === 1) {
-    return trimToWords(
-      `Based on the retrieved source, ${findings[0]}`,
-      MAX_ANSWER_WORDS,
-    );
   }
 
   return trimToWords(
@@ -545,6 +556,16 @@ function extractAnswerSentences(value: string): string[] {
     .filter((sentence) => sentence.length >= 20);
 
   return sentences.length > 0 ? sentences : [normalized];
+}
+
+function cleanAnswerSentence(value: string): string {
+  return trimToWords(
+    value
+      .replace(/\s+/g, " ")
+      .replace(/^based on the retrieved (knowledge base )?sources?,?\s*/i, "")
+      .trim(),
+    42,
+  );
 }
 
 function normalizePhrase(value: string): string {

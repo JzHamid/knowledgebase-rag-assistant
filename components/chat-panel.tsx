@@ -10,7 +10,6 @@ import { PipelineVisualization } from "./pipeline-visualization";
 import { SourceCitationCard } from "./source-citation-card";
 
 type ChatStatus = "empty" | "loading" | "answered" | "no-source" | "error";
-type DataSource = "local" | "supabase";
 
 const suggestedQuestions = [
   "What is the refund policy for billing errors?",
@@ -20,7 +19,6 @@ const suggestedQuestions = [
 
 type ChatPanelProps = {
   documents: KnowledgeDocument[];
-  dataSource: DataSource;
   embeddingStatus: {
     isSemanticReady: boolean;
   } | null;
@@ -29,7 +27,6 @@ type ChatPanelProps = {
 
 export function ChatPanel({
   documents,
-  dataSource,
   embeddingStatus,
   isLoadingDocuments,
 }: ChatPanelProps) {
@@ -137,7 +134,7 @@ export function ChatPanel({
           <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
             {embeddingStatus?.isSemanticReady
               ? "Semantic vector search"
-              : `${dataSource === "supabase" ? "Supabase" : "Local sample"} keyword retrieval`}
+              : "Keyword fallback"}
           </span>
         </div>
 
@@ -217,8 +214,8 @@ function AnswerState({ status, result }: AnswerStateProps) {
   if (status === "empty") {
     return (
       <div className="mt-5 rounded-lg border border-dashed border-stone-300 bg-stone-50 p-5 text-sm leading-6 text-zinc-600">
-        Ask a question about the current document library to see retrieved
-        sources, citations, and a grounded answer.
+        Ask about the current document library to see retrieved sources,
+        citations, and a grounded answer.
       </div>
     );
   }
@@ -252,8 +249,8 @@ function AnswerState({ status, result }: AnswerStateProps) {
             "I could not find enough information in the knowledge base to answer that."}
         </p>
         <p className="mt-3 text-amber-800">
-          Try asking about onboarding, refunds, support escalation, handoff,
-          reporting, or follow-up.
+          Try adding a document about this topic, or ask about onboarding,
+          refunds, support escalation, handoff, reporting, or follow-up.
         </p>
       </div>
     );
@@ -279,7 +276,7 @@ function AnswerState({ status, result }: AnswerStateProps) {
           <div className="flex flex-wrap gap-2">
             <span className="rounded-full bg-stone-100 px-2.5 py-1 text-xs font-medium text-zinc-700">
               {result.retrievalMethod === "semantic"
-                ? "Semantic retrieval"
+                ? "Semantic vector search"
                 : "Keyword fallback"}
             </span>
             <span className={getAnswerBadgeClass(result.answerGenerationMethod)}>
@@ -291,7 +288,7 @@ function AnswerState({ status, result }: AnswerStateProps) {
           {result.sources.map((source, index) => (
             <SourceCitationCard
               index={index}
-              key={source.document.id}
+              key={`${source.document.id}-${source.chunkIndex ?? index}`}
               source={source}
             />
           ))}
