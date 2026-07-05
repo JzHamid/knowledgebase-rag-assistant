@@ -1,0 +1,243 @@
+"use client";
+
+import { type FormEvent, useMemo, useState } from "react";
+import {
+  runKeywordRetrieval,
+  sampleDocuments,
+  type RagPreviewResult,
+} from "@/lib/rag";
+import { PipelineVisualization } from "./pipeline-visualization";
+import { SourceCitationCard } from "./source-citation-card";
+
+type ChatStatus = "empty" | "loading" | "answered" | "no-source" | "error";
+
+const suggestedQuestions = [
+  "What is the refund policy for billing errors?",
+  "How do we escalate an urgent support issue?",
+  "What needs to happen during client onboarding?",
+];
+
+export function ChatPanel() {
+  const [question, setQuestion] = useState("");
+  const [status, setStatus] = useState<ChatStatus>("empty");
+  const [errorMessage, setErrorMessage] = useState("");
+  const [result, setResult] = useState<RagPreviewResult | null>(null);
+
+  const sourceCount = result?.sources.length ?? 0;
+  const queryTermCount = result?.queryTerms.length ?? 0;
+  const activeQuestion = result?.question ?? question;
+
+  const answerHeading = useMemo(() => {
+    if (status === "loading") {
+      return "Retrieving sources";
+    }
+
+    if (status === "answered") {
+      return "Grounded answer preview";
+    }
+
+    if (status === "no-source") {
+      return "No source match";
+    }
+
+    if (status === "error") {
+      return "Question needed";
+    }
+
+    return "Ready";
+  }, [status]);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const trimmedQuestion = question.trim();
+
+    if (trimmedQuestion.length === 0) {
+      setStatus("error");
+      setErrorMessage("Enter a question before running retrieval.");
+      setResult(null);
+      return;
+    }
+
+    setStatus("loading");
+    setErrorMessage("");
+    setResult({
+      question: trimmedQuestion,
+      sources: [],
+      answer: "",
+      queryTerms: [],
+    });
+
+    window.setTimeout(() => {
+      const nextResult = runKeywordRetrieval(trimmedQuestion, sampleDocuments);
+      setResult(nextResult);
+      setStatus(nextResult.sources.length > 0 ? "answered" : "no-source");
+    }, 550);
+  }
+
+  function applySuggestedQuestion(nextQuestion: string) {
+    setQuestion(nextQuestion);
+    setStatus("empty");
+    setErrorMessage("");
+    setResult(null);
+  }
+
+  return (
+    <div className="space-y-5">
+      <PipelineVisualization
+        queryTermCount={queryTermCount}
+        sourceCount={sourceCount}
+        status={status}
+      />
+
+      <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-sm font-medium uppercase tracking-[0.18em] text-teal-700">
+              Ask
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold text-zinc-950">
+              Question panel
+            </h2>
+          </div>
+          <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-900">
+            Local keyword retrieval
+          </span>
+        </div>
+
+        <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
+          <label className="block">
+            <span className="text-sm font-medium text-zinc-700">
+              Knowledge base question
+            </span>
+            <textarea
+              className="mt-2 min-h-32 w-full resize-none rounded-lg border border-stone-300 bg-stone-50 px-4 py-3 text-base leading-7 text-zinc-950 outline-none transition focus:border-teal-500 focus:bg-white focus:ring-4 focus:ring-teal-100"
+              onChange={(event) => setQuestion(event.target.value)}
+              placeholder="Ask about refunds, onboarding, handoff, escalation, or reporting..."
+              value={question}
+            />
+          </label>
+
+          {errorMessage ? (
+            <p className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+              {errorMessage}
+            </p>
+          ) : null}
+
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap gap-2">
+              {suggestedQuestions.map((suggestedQuestion) => (
+                <button
+                  className="rounded-full border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-teal-400 hover:text-teal-800"
+                  key={suggestedQuestion}
+                  onClick={() => applySuggestedQuestion(suggestedQuestion)}
+                  type="button"
+                >
+                  {suggestedQuestion}
+                </button>
+              ))}
+            </div>
+
+            <button
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-zinc-400"
+              disabled={status === "loading"}
+              type="submit"
+            >
+              {status === "loading" ? "Running retrieval" : "Ask knowledge base"}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="rounded-lg border border-stone-200 bg-white p-5 shadow-sm">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-sm font-medium uppercase tracking-[0.18em] text-teal-700">
+              Answer
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold text-zinc-950">
+              {answerHeading}
+            </h2>
+          </div>
+          {activeQuestion ? (
+            <p className="max-w-sm text-sm leading-6 text-zinc-500">
+              {activeQuestion}
+            </p>
+          ) : null}
+        </div>
+
+        <AnswerState status={status} result={result} />
+      </section>
+    </div>
+  );
+}
+
+type AnswerStateProps = {
+  status: ChatStatus;
+  result: RagPreviewResult | null;
+};
+
+function AnswerState({ status, result }: AnswerStateProps) {
+  if (status === "empty") {
+    return (
+      <div className="mt-5 rounded-lg border border-dashed border-stone-300 bg-stone-50 p-5 text-sm leading-6 text-zinc-600">
+        Ask a question about the sample documents to see retrieved sources,
+        citations, and a grounded answer preview.
+      </div>
+    );
+  }
+
+  if (status === "loading") {
+    return (
+      <div className="mt-5 space-y-3">
+        <div className="h-4 w-3/4 animate-pulse rounded bg-stone-200" />
+        <div className="h-4 w-full animate-pulse rounded bg-stone-200" />
+        <div className="h-4 w-2/3 animate-pulse rounded bg-stone-200" />
+      </div>
+    );
+  }
+
+  if (status === "error") {
+    return (
+      <div className="mt-5 rounded-lg border border-rose-200 bg-rose-50 p-5 text-sm leading-6 text-rose-800">
+        The assistant needs a question before it can retrieve source passages.
+      </div>
+    );
+  }
+
+  if (status === "no-source") {
+    return (
+      <div className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-5 text-sm leading-6 text-amber-900">
+        I could not find enough information in the knowledge base to answer
+        that.
+      </div>
+    );
+  }
+
+  if (!result) {
+    return null;
+  }
+
+  return (
+    <div className="mt-5 space-y-5">
+      <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-5">
+        <p className="text-sm leading-7 text-emerald-950">{result.answer}</p>
+      </div>
+
+      <div>
+        <h3 className="text-sm font-semibold uppercase tracking-[0.16em] text-zinc-500">
+          Source citations
+        </h3>
+        <div className="mt-3 grid gap-3">
+          {result.sources.map((source, index) => (
+            <SourceCitationCard
+              index={index}
+              key={source.document.id}
+              source={source}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
